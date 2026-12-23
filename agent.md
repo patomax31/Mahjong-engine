@@ -25,3 +25,7 @@ MahjongEngine.spec.lua comprueba el reparto, los turnos, las acciones inválidas
 Verificación: ./luau main.lua, ./luau tests/MahjongEngine.spec.lua y ./luau-analyze main.lua src/MahjongEngine.lua tests/MahjongEngine.spec.lua pasaron.
 
 La evaluación de manos, las llamadas (Chi/Pon/Kan), la UI y el multijugador siguen fuera de esta fase.
+
+## Juego por terminal
+
+`src/TileDefinitions.lua` centraliza los 34 tipos, sus símbolos Unicode y la sucesión del dora; `src/TileUtils.lua` implementa sus propiedades, comparaciones y ordenamiento. Las manos se mantienen ordenadas por tipo y las fichas dora se muestran entre asteriscos. `src/TileBack.lua` reserva el símbolo Unicode del reverso, sin añadirlo a la pared. Para jugar en el REPL, inicia `luau` desde la carpeta del proyecto y usa `require("./main").showHands()`, `require("./main").draw()` y `require("./main").discard(n)`.

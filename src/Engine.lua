@@ -1,11 +1,10 @@
 local MahjongEngine = {}
+local TileDefinitions = require("./TileDefinitions")
+local TileUtils = require("./TileUtils")
 
 local PLAYER_COUNT = 4
 local DEAD_WALL_SIZE = 14
 local SEATS = { "East", "South", "West", "North" }
-local SUITS = { "man", "pin", "sou" }
-local WINDS = { "east", "south", "west", "north" }
-local DRAGONS = { "white", "green", "red" }
 
 local function copyTile(tile)
 	local result = {}
@@ -29,44 +28,33 @@ end
 
 local function createTileSet()
 	local tiles = {}
+	local uid = 0
 
-	local function addTile(kind, value, copy)
-		if kind == "suited" then
-			table.insert(tiles, {
-				id = string.format("%s-%s-%d-%d", kind, value.suit, value.rank, copy),
-				kind = kind,
-				suit = value.suit,
-				rank = value.rank,
-				copy = copy,
-			})
-			return
-		end
-
-		table.insert(tiles, {
-			id = string.format("%s-%s-%d", kind, value, copy),
-			kind = kind,
-			value = value,
-			copy = copy,
-		})
-	end
-
-	for _, suit in ipairs(SUITS) do
-		for rank = 1, 9 do
-			for copy = 1, 4 do
-				addTile("suited", { suit = suit, rank = rank }, copy)
+	for typeId, definition in ipairs(TileDefinitions) do
+		for copy = 1, 4 do
+			uid += 1
+			local id
+			if definition.kind == "suited" then
+				id = string.format("suited-%s-%d-%d", definition.suit, definition.rank, copy)
+			else
+				id = string.format("%s-%s-%d", definition.kind, definition.value, copy)
 			end
-		end
-	end
 
-	for _, wind in ipairs(WINDS) do
-		for copy = 1, 4 do
-			addTile("wind", wind, copy)
-		end
-	end
-
-	for _, dragon in ipairs(DRAGONS) do
-		for copy = 1, 4 do
-			addTile("dragon", dragon, copy)
+			local tile = {
+				id = id,
+				uid = uid,
+				typeId = typeId,
+				kind = definition.kind,
+				copy = copy,
+				dora = false,
+			}
+			if definition.kind == "suited" then
+				tile.suit = definition.suit
+				tile.rank = definition.rank
+			else
+				tile.value = definition.value
+			end
+			table.insert(tiles, tile)
 		end
 	end
 
@@ -91,6 +79,10 @@ local function makeError(message)
 	return nil, message
 end
 
+local function sortHand(hand)
+	TileUtils.sortTilesByTypeInPlace(hand)
+end
+
 function MahjongEngine.createTileSet()
 	return copyTiles(createTileSet())
 end
@@ -110,6 +102,15 @@ function MahjongEngine.newGame(options)
 		table.insert(deadWall, table.remove(tiles))
 	end
 
+	local doraIndicator = deadWall[3]
+	local doraTypeId = TileUtils.getDoraTypeId(doraIndicator)
+	for _, tile in ipairs(tiles) do
+		tile.dora = tile.typeId == doraTypeId
+	end
+	for _, tile in ipairs(deadWall) do
+		tile.dora = tile.typeId == doraTypeId
+	end
+
 	local players = {}
 	for playerIndex, seat in ipairs(SEATS) do
 		players[playerIndex] = {
@@ -125,6 +126,9 @@ function MahjongEngine.newGame(options)
 		end
 	end
 	table.insert(players[1].hand, table.remove(tiles))
+	for _, player in ipairs(players) do
+		sortHand(player.hand)
+	end
 
 	local state = {
 		status = "playing",
@@ -133,7 +137,7 @@ function MahjongEngine.newGame(options)
 		players = players,
 		liveWallCount = #tiles,
 		discardCount = 0,
-		doraIndicators = { copyTile(deadWall[3]) },
+		doraIndicators = { copyTile(doraIndicator) },
 	}
 
 	local function getState()
@@ -194,6 +198,7 @@ function MahjongEngine.newGame(options)
 
 		local tile = table.remove(tiles)
 		table.insert(state.players[playerIndex].hand, tile)
+		sortHand(state.players[playerIndex].hand)
 		state.liveWallCount = #tiles
 		state.phase = "discard"
 
